@@ -1,91 +1,29 @@
-//imports all the comonents for the router view
-import Vue from 'vue'
-import Router from 'vue-router'
+import { createRouter, createWebHashHistory } from 'vue-router'
 import Home from '../pages/home.vue'
-import About from '../pages/about.vue'
-
-import List from '../pages/list.vue'
 import Find from '../pages/find.vue'
+import About from '../pages/about.vue'
+import Login from '../pages/login.vue'
 import Edit from '../pages/edit.vue'
+import Missing from '../pages/404.vue'
+import { account } from '../components/http.js'
 
-
-Vue.use(Router)
-
-//makes the router with routes
-const router = new Router({
-
-    routes: [
-
-        {
-            path: '/',
-            redirect: '/home'
-        },
-
-
-
-
-        {
-            path: '/find',
-            name: 'find',
-            component: Find,
-            meta: {
-                requiresAuth: false //this tag means you need to be logged in to see it
-            }
-
-        },
-
-
-        {
-            path: '/home',
-            name: 'home',
-            component: Home,
-            meta: {
-                requiresAuth: false //this tag means you need to be logged in to see it
-            }
-
-        },
-
-
-        {
-            path: '/about',
-            name: 'about',
-            component: About,
-            meta: {
-                requiresAuth: false //this tag means you need to be logged in to see it
-            }
-
-        },
-
-        {
-            path: '/list',
-            name: 'list',
-            component: List,
-            meta: {
-                requiresAuth: false //this tag means you need to be logged in to see it
-            }
-
-        },
-
-
-        {
-            path: '/edit',
-            name: 'edit',
-            component: Edit,
-            meta: {
-                requiresAdmin: true //this tag means you need to be Admin to edit this
-            }
-
-        }
-
-        // add more routes to views here
-
-
-
-
-    ]
-
+const router = createRouter({ history: createWebHashHistory(), routes: [
+  { path: '/', redirect: '/home' },
+  { path: '/home', component: Home },
+  { path: '/about', component: About },
+  { path: '/login', component: Login },
+  { path: '/find', component: Find, meta: { auth: true } },
+  { path: '/list', component: Find, props: { list: true }, meta: { auth: true } },
+  { path: '/wisconsin', redirect: { path: '/list', query: { state: 'WI' } } },
+  { path: '/illinois', redirect: { path: '/list', query: { state: 'IL' } } },
+  { path: '/edit/:id?', component: Edit, meta: { auth: true, admin: true } },
+  { path: '/:pathMatch(.*)*', component: Missing }
+] })
+router.beforeEach(to => {
+  if (to.meta.auth && !account.value) return { path: '/login', query: { next: to.fullPath } }
+  if (to.meta.admin && !account.value?.admin) return '/find'
 })
-
-export default router //send it to the router view thing
-
-// Done done
+export function directoryReturn(value) {
+  return typeof value === 'string' && /^\/(?:find|list)(?:\?|$)/.test(value) ? value : '/find'
+}
+export default router

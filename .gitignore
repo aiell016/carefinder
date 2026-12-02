@@ -19,3 +19,9 @@ yarn-error.log*
 *.njsproj
 *.sln
 *.sw?
+
+.env
+.env.*
+!.env.example
+test-results/
+playwright-report/

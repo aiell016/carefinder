@@ -1,0 +1,8 @@
+{
+  "dataset": "Hospital General Information",
+  "identifier": "xubh-q36u",
+  "modified": "2026-10-26",
+  "source": "https://data.cms.gov/provider-data/sites/default/files/resources/d3bf87c5505155f549d603688414f3c6_1793059553/Hospital_General_Information_2.csv",
+  "records": 5435,
+  "source_sha256": "ff2a82a7149975fb86348e7f901aa3bcd9f3701e8b0ecd0ab34702df193ff559"
+}
