@@ -1,19 +1,11 @@
-import '@fortawesome/fontawesome-free/css/all.min.css'
-import 'bootstrap-css-only/css/bootstrap.min.css'
-import 'mdbvue/lib/css/mdb.min.css'
-import Vue from 'vue';
-import App from './App.vue';
-import Vuetify from 'vuetify';
-import router from './router';
+import { createApp } from 'vue'
+import App from './App.vue'
+import router from './router/index.js'
+import { request, setAccount } from './components/http.js'
+import './style.css'
 
-
-Vue.config.productionTip = process.env.NODE_ENV === 'production';
-
-Vue.use(Vuetify);
-
-
-new Vue({
-    el: '#app',
-    router,
-    render: h => h(App)
-})
+async function start() {
+  try { setAccount((await request('/users/me')).data) } catch { /* A visitor can still open the sign-in form. */ }
+  createApp(App).use(router).mount('#app')
+}
+start()

@@ -1,183 +1,51 @@
-<template>
-  <div id="app">
-
-    <v-app id="inspire">
-      <v-card fluid max-width="40%">
-        <v-toolbar indigo darken-4>
-          <v-toolbar-title>
-            Edit Hospital
-          </v-toolbar-title>
-          <v-spacer></v-spacer>
-        </v-toolbar>
-
-
-
-        <div v-if="editDialog">
-          <v-list v-for="hospital in hospitals" :key="hospital.provider_id" :name="hospital.provider_id">
-
-            <v-list-item>
-              <v-list-item-content class="pa-3">
-                <v-form ref="form">
-
-                  <v-text-field v-model="hospital.provider_id" label="Provider ID" class="pa-3">
-                  </v-text-field>
-
-                  <v-text-field v-model="hospital.hospital_name" label="Hospital Name" class="pa-3">
-                  </v-text-field>
-
-                  <v-text-field v-model="hospital.address" label="Address" class="pa-3">
-                  </v-text-field>
-
-                  <v-text-field v-model="hospital.city" label="City" class="pa-3">
-                  </v-text-field>
-
-                  <v-text-field v-model="hospital.county_name" label="County" class="pa-3">
-                  </v-text-field>
-
-                  <v-text-field v-model="hospital.state" label="State" class="pa-3">
-                  </v-text-field>
-
-                  <v-text-field v-model="hospital.zip_code" label="Zip Code" class="pa-3">
-                  </v-text-field>
-
-                  <v-text-field v-model="hospital.phone_number" label="Phone Numbers" class="pa-3">
-                  </v-text-field>
-
-                  <v-text-field v-model="hospital.hospital_type" label="Type" class="pa-3">
-                  </v-text-field>
-
-                  <v-text-field v-model="hospital.hospital_ownership" label="Ownership" class="pa-3">
-                  </v-text-field>
-
-                  <v-text-field v-model="hospital.emergency_services" label="Emergency Services" class="pa-3">
-                  </v-text-field>
-
-                  <v-text-field v-model="hospital.location.latitude" label="latitude" class="pa-3">
-                  </v-text-field>
-
-
-                  <v-text-field v-model="hospital.location.longitude" label="longitude" class="pa-3">
-                  </v-text-field>
-
-
-
-                  <v-chip color="#ff0000" outline @click="cancelForm()">
-                    Cancel
-                  </v-chip>
-
-                  <v-chip color="#1b178f" outline @click="saveForm()">
-                    Save
-                  </v-chip>
-
-                  <v-progress-circular v-if="progressCircle" :size="25" color="primary" indeterminate>
-                  </v-progress-circular>
-
-
-                </v-form>
-
-
-              </v-list-item-content>
-            </v-list-item>
-          </v-list>
-        </div>
-      </v-card>
-    </v-app>
-  </div>
-
-
-</template>
-
-<script>
-  import {
-    http
-  } from "../components/http"
-  // var _ = require('lodash');
-
-  export default {
-
-
-    data: () => ({
-
-      hospitals: [],
-      hospital: {},
-
-      auth: "",
-      admin: "",
-      editDialog: false,
-      editId: "",
-      editMessage: "",
-      results: false,
-      progressCircle: false,
-      callBackPage: ""
-
-
-    }),
-
-    methods: {
-
-      retrieveHospital() {
-
-        this.auth = localStorage.getItem('CFAuth')
-        this.admin = localStorage.getItem('CFAdmin')
-        this.hospital = localStorage.getItem('CFHPID')
-
-        http
-          .get("/hospitals/id/" + this.hospital, {})
-          .then(response => {
-            /* eslint-disable */
-            console.log(response.data)
-            /* eslint-disable */
-            console.log(response.status)
-            this.hospitals = response.data
-            /* eslint-disable */
-            console.log(this.hospitals)
-
-          })
-          .catch(e => {
-            // this.errors.push(e);
-            /* eslint-disable */
-            console.info("Something bad happened...")
-            /* eslint-disable */
-            console.info(e)
-          });
-      },
-
-
-      saveForm() {
-        this.progressCircle = !this.progressCircle
-
-      },
-
-      cancelForm() {
-        this.progressCircle = !this.progressCircle
-        this.callBack()
-
-
-      },
-
-      callBack() {
-
-        this.callBackPage = localStorage.getItem('CFCBP')
-
-        // clear editing related values from local storage
-        localStorage.removeItem('CFHPID')
-        localStorage.removeItem('CFEH')
-        localStorage.removeItem('CFEID')
-        localStorage.removeItem('CFCB')
-
-        window.scrollTo(0, 0) // send us to the top to look good
-        window.location = this.callBackPage // send back to calling page
-
-      }
-
-    },
-
-
-    beforeMount() {
-      /* eslint-disable */
-      console.log("BEFORE MOUNT")
-      this.retrieveHospital()
-      this.editDialog = !this.editDialog
-    }
-  };
+<script setup>
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { request } from '../components/http.js'
+import { directoryReturn } from '../router/index.js'
+const route = useRoute(), router = useRouter()
+const fields = { hospital_name: 'Hospital name', address: 'Address', city: 'City', state: 'State abbreviation', zip_code: 'ZIP code', county_name: 'County', phone_number: 'Telephone number', hospital_type: 'Hospital type', hospital_ownership: 'Ownership' }
+const hospital = ref(null), error = ref(''), busy = ref(false), deleting = ref(false)
+const back = computed(() => directoryReturn(route.query.back))
+watch(() => route.params.id, async (id, _, cleanup) => {
+  const abort = new AbortController(); cleanup(() => abort.abort())
+  hospital.value = null; error.value = ''; deleting.value = false
+  if (!id) { error.value = 'Choose a hospital in the directory to edit.'; return }
+  try {
+    const { data } = await request('/hospitals/id/' + encodeURIComponent(id), { signal: abort.signal })
+    if (abort.signal.aborted) return
+    if (!data[0]) throw new Error('Hospital no longer listed.')
+    hospital.value = data[0]
+  } catch (e) { if (!abort.signal.aborted) error.value = e.message }
+}, { immediate: true })
+async function save(remove = false) {
+  error.value = ''; busy.value = true
+  try {
+    const h = hospital.value
+    const body = remove ? { revision: h.revision } : { ...h, location: {
+      latitude: h.location.latitude === '' ? null : h.location.latitude,
+      longitude: h.location.longitude === '' ? null : h.location.longitude } }
+    await request('/hospitals/id/' + encodeURIComponent(h.provider_id), { method: remove ? 'DELETE' : 'PUT', body })
+    await router.replace(back.value)
+  } catch (e) { error.value = e.message }
+  finally { busy.value = false }
+}
 </script>
+<template><section class="panel editor">
+  <RouterLink :to="back">Back to directory</RouterLink><h1>Edit hospital</h1>
+  <p v-if="error" role="alert">{{ error }}</p>
+  <form v-if="hospital" @submit.prevent="save(false)">
+    <p>Facility ID {{ hospital.provider_id }}</p>
+    <div class="field-grid">
+      <label v-for="(label, key) in fields" :key="key">{{ label }}<input v-model="hospital[key]" :maxlength="key === 'state' ? 2 : 250" required></label>
+      <label>Emergency services<select v-model="hospital.emergency_services"><option :value="true">Yes</option><option :value="false">No</option></select></label>
+      <label>Latitude<input v-model.number="hospital.location.latitude" type="number" step="any" min="-90" max="90"></label>
+      <label>Longitude<input v-model.number="hospital.location.longitude" type="number" step="any" min="-180" max="180"></label>
+    </div>
+    <div class="actions"><button class="primary" :disabled="busy">Save changes</button><RouterLink :to="back">Cancel</RouterLink></div>
+  </form>
+  <div v-if="hospital" class="remove">
+    <button v-if="!deleting" class="link danger" @click="deleting = true">Remove from directory</button>
+    <template v-else><p>Remove {{ hospital.hospital_name }} from search results?</p><div class="actions"><button :disabled="busy" @click="save(true)">Confirm removal</button><button :disabled="busy" @click="deleting = false">Keep hospital</button></div></template>
+  </div>
+</section></template>
