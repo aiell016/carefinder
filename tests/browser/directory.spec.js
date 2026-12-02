@@ -2,10 +2,25 @@ import { expect, test } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { MongoClient } from 'mongodb'
 
+test('a visitor can search, open hospital details and browse the state lists', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Search hospitals', exact: true }).click()
+  await page.getByLabel('City', { exact: true }).fill('Kenosha')
+  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  await page.getByText('AURORA MEDICAL CENTER KENOSHA', { exact: true }).click()
+  await expect(page.locator('details[open] a[href^="tel:"]')).toBeVisible()
+  await expect(page.locator('details[open]').getByText('CMS overall rating')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Edit hospital' })).toHaveCount(0)
+  await page.goto('/#/wisconsin')
+  await expect(page.getByRole('heading', { name: /\d+ hospitals/ })).toBeVisible()
+  await page.goto('/#/edit/520189')
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
+})
+
 test('register, find a Kenosha hospital, edit as admin, sign out and sign back in', async ({ page }) => {
   const email = randomUUID() + '@example.test', password = randomUUID()
   await page.goto('/')
-  await page.getByRole('link', { name: 'Search hospitals', exact: true }).click()
+  await page.getByRole('link', { name: 'Sign in' }).click()
   await page.getByRole('button', { name: 'Create an account' }).click()
   await page.getByLabel('First name').fill('Test')
   await page.getByLabel('Last name').fill('Reader')

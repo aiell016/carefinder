@@ -41,8 +41,14 @@ test('real CMS snapshot imports once and retains IDs and reporting gaps', async 
   assert(await db.collection('hospitals').countDocuments({ birthing_friendly: true }) > 0)
   assert.deepEqual(await (await call('/api/source')).json(), source)
 })
-test('registration, legacy login and protected directory access', async () => {
-  assert.equal((await call('/api/hospitals/state/WI')).status, 401)
+test('guest searches are public and only admins may change hospital records', async () => {
+  const facility = '/api/hospitals/id/010001'
+  const [record] = await (await fetch(url + facility)).json()
+  assert.equal(record.provider_id, '010001')
+  for (const method of ['PUT', 'DELETE']) {
+    assert.equal((await call(facility, method, record, null)).status, 401)
+  }
+  assert.equal((await fetch(url + '/api/users/me')).status, 401)
   const signup = await call('/api/users/register', 'POST', { ...credentials, admin: true })
   assert.equal(signup.status, 201)
   assert.equal((await signup.json()).admin, false)
@@ -55,13 +61,16 @@ test('registration, legacy login and protected directory access', async () => {
   cookie = login.headers.get('set-cookie').split(';')[0]
   assert.equal(session.auth, true)
   assert.equal((await fetch(url + '/api/users/me', { headers: { cookie } })).status, 200)
-  assert.equal((await call('/api/hospitals/id/010001', 'DELETE', { revision: 1 })).status, 403)
+  for (const method of ['PUT', 'DELETE']) {
+    assert.equal((await call(facility, method, record)).status, 403)
+  }
+  assert.deepEqual(await (await fetch(url + facility)).json(), [record])
 })
 test('all eight original array endpoints, exact ID and paging', async () => {
   const paths = ['city/Kenosha', 'county/Kenosha', 'state/WI', 'city_state/Kenosha/WI',
     'type/acute', 'id/010001', 'name/Froedtert', 'emergency/true']
   for (const path of paths) {
-    const response = await call('/hospitals/' + path + '?limit=1')
+    const response = await fetch(url + '/hospitals/' + path + '?limit=1')
     assert.equal(response.status, 200, path)
     assert.equal((await response.json()).length, 1)
     assert(Number(response.headers.get('X-Total-Count')) > 0)

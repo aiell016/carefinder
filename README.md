@@ -8,10 +8,10 @@ Install Node.js 24.12 or later and MongoDB 8, or use MongoDB Atlas. For a local 
 
 1. Run `npm ci`.
 2. Copy `.env.example` to `.env` if you want to change the local settings. For Atlas, put a driver connection string with the application database name in `MONGODB_URI`. For example, use the path `/carefinder` before the query string. An explicit `MONGODB_DB` overrides the name from the URI.
-3. Run `npm run dev`, open **http://127.0.0.1:3000**, and choose **Create an account**. The first startup creates indexes and imports the hospital directory. Subsequent starts reuse MongoDB.
-4. To grant administrator access, run `npm run admin -- registered-email` with the same database configuration. Refresh the signed-in browser. The server checks the role for each write. New registrations are ordinary readers.
+3. Run `npm run dev`, open **http://127.0.0.1:3000**, and choose **Search hospitals**. The first startup creates indexes and imports the hospital directory. Subsequent starts reuse MongoDB.
+4. To grant administrator access, register an account under **Sign in** and run `npm run admin -- registered-email` with the same database configuration. Refresh the signed-in browser. The server checks the role for each write. New registrations are ordinary readers.
 
-For a production build, run `npm run build` followed by `npm start`. Use HTTPS and `NODE_ENV=production` at the hosting provider. The browser session uses a secure HttpOnly cookie in production. Standard users can search, view facility details and call facility numbers. Administrators can also inspect the JSON, edit a facility, and confirm its removal. Concurrent changes return a conflict and require reopening the record.
+For a production build, run `npm run build` followed by `npm start`. Use HTTPS and `NODE_ENV=production` at the hosting provider. The browser session uses a secure HttpOnly cookie in production. Visitors can search, view facility details and call facility numbers without an account. Administrators can also inspect the JSON, edit a facility, and confirm its removal. Concurrent changes return a conflict and require reopening the record.
 
 ## Host on a free budget
 
@@ -20,7 +20,7 @@ The simplest setup is one **Render Web Service** for Vue and Express, backed by 
 1. In Atlas, create a free cluster and a database user with read/write access to the `carefinder` database. In **Connect → Drivers**, copy the connection string, set the database path to `/carefinder`, and insert the encoded database credentials.
 2. In Render, create a **Web Service** connected to this GitHub repository and select the branch containing the Express server. Select **Node** and the **Free** instance. Use `npm ci --include=dev && npm run build` as the build command and `npm start` as the start command.
 3. In the service environment, set `NODE_VERSION=24`, `NODE_ENV=production`, and add `MONGODB_URI` as a secret. Express listens on Render’s assigned `PORT`. In **Connect → Outbound** for the service, copy its outbound IP ranges and add them to Atlas **Network Access**. Redeploy if the first start preceded the access-list update.
-4. Visit the Render HTTPS URL, register, and search **City → Kenosha**. The initial import can take longer on a throttled free cluster. For an administrator account, the promotion command above can run from your computer after temporarily allowing your IP in Atlas.
+4. Visit the Render HTTPS URL and search **City → Kenosha** as a guest. The initial import can take longer on a throttled free cluster. For an administrator account, the promotion command above can run from your computer after temporarily allowing your IP in Atlas.
 5. To use an IONOS subdomain, add it as a custom domain in Render, then enter Render’s requested DNS record at IONOS.
 
 Free Render web services sleep after 15 minutes of inactivity. Atlas Free can pause after 30 days with no connections. Render serves the frontend and API from the same origin, so browser sessions work without cross-origin configuration. Keep MongoDB credentials exclusively in the server environment.
@@ -52,7 +52,7 @@ The canonical prefix is `/api`. The original bare `/users/…` and `/hospitals/�
 | PUT | /hospitals/id/:provider_id | Admin. Send editable directory fields and the current revision. The facility ID and CMS ratings are read-only. |
 | DELETE | /hospitals/id/:provider_id | Admin. Send the current revision to remove the listing. |
 
-Search requires a signed-in user and returns an array, including an empty array for no matches. Without paging parameters the response contains all matches. For paging, pass `?limit=25&offset=0` (maximum 100 per page) and read `X-Total-Count`. Provider IDs are six-character strings and may contain letters or leading zeros.
+Hospital searches and facility lookups are public. They return an array, including an empty array for no matches. Without paging parameters the response contains all matches. For paging, pass `?limit=25&offset=0` (maximum 100 per page) and read `X-Total-Count`. Provider IDs are six-character strings and may contain letters or leading zeros.
 
 ## Verification
 

@@ -35,7 +35,6 @@ function editFields(body) {
 export function hospitals(db) {
   const router = Router()
   const collection = db.collection('hospitals')
-  router.use(authorized(db))
   router.get(['/:kind/:value', '/city_state/:city/:state'], async (req, res) => {
     const { kind, value, city, state } = req.params
     const filter = { deleted: { $ne: true } }
@@ -57,6 +56,7 @@ export function hospitals(db) {
     }
     res.json(await cursor.toArray())
   })
+  router.use(authorized(db))
   router.all('/id/:id', async (req, res) => {
     if (!['PUT', 'DELETE'].includes(req.method)) return res.sendStatus(405)
     if (!req.account.admin) return res.status(403).json({ error: 'An administrator account is required.' })

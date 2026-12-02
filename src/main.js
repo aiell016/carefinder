@@ -5,7 +5,7 @@ import { request, setAccount } from './components/http.js'
 import './style.css'
 
 async function start() {
-  try { setAccount((await request('/users/me')).data) } catch { /* A visitor can still open the sign-in form. */ }
+  try { setAccount((await request('/users/me')).data) } catch { /* The public directory works without a session. */ }
   createApp(App).use(router).mount('#app')
 }
 start()

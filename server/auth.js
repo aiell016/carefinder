@@ -20,7 +20,7 @@ export function authorized(db) {
     const token = sessionToken(req)
     const session = token && await db.collection('sessions').findOne({ _id: digest(token), expires: { $gt: new Date() } })
     const user = session && await db.collection('users').findOne({ _id: session.user }, { projection: { hash: 0, salt: 0 } })
-    if (!user) return res.status(401).json({ error: 'Sign in to access the directory.' })
+    if (!user) return res.status(401).json({ error: 'Sign in to continue.' })
     req.account = userInfo(user)
     next()
   }
