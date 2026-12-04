@@ -44,7 +44,7 @@ test('register, find a Kenosha hospital, edit as admin, sign out and sign back i
   await page.getByText('AURORA MEDICAL CENTER KENOSHA', { exact: true }).click()
   await expect(page.getByRole('link', { name: '(555) 555-0123' })).toBeVisible()
   await page.getByRole('link', { name: 'State lists' }).click()
-  await page.getByRole('link', { name: 'Illinois', exact: true }).click()
+  await page.getByLabel('State or territory').selectOption('IL')
   await page.getByRole('button', { name: 'Next' }).click()
   await expect(page.getByText('Page 2', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Sign out' }).click()
@@ -53,4 +53,33 @@ test('register, find a Kenosha hospital, edit as admin, sign out and sign back i
   await page.getByLabel('Password').fill(password)
   await page.getByRole('button', { name: 'Sign in' }).click()
   await expect(page.getByRole('heading', { name: 'Find care' })).toBeVisible()
+})
+
+test('nearby search uses an opted-in device location and a ZIP in another region', async ({ page, context }) => {
+  await context.grantPermissions(['geolocation'])
+  await context.setGeolocation({ latitude: 42.585, longitude: -87.82 })
+  await page.goto('/#/nearby')
+  await page.getByRole('button', { name: 'Use my location' }).click()
+  const results = page.getByRole('region', { name: 'Nearby results' })
+  await expect(results.locator('summary').first()).toContainText('WI')
+  await page.getByLabel('ZIP code').fill('02115')
+  await page.getByRole('button', { name: 'Search by ZIP' }).click()
+  await expect(results.locator('summary').first()).toContainText('MA')
+  await expect(page).toHaveURL(/#\/nearby$/)
+  await page.getByLabel('Search radius').selectOption('50')
+  await expect(results).toContainText('Within 50 miles of ZIP 02115')
+  await results.locator('summary').first().click()
+  await expect(results.getByText('Reported beds', { exact: true }).first()).toBeVisible()
+})
+
+test('denied location leaves ZIP search available', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'geolocation', {
+    value: { getCurrentPosition: (_success, failure) => failure({ code: 1 }) }
+  }))
+  await page.goto('/#/nearby')
+  await page.getByRole('button', { name: 'Use my location' }).click()
+  await expect(page.getByRole('alert')).toContainText('Enter a ZIP')
+  await page.getByLabel('ZIP code').fill('90210')
+  await page.getByRole('button', { name: 'Search by ZIP' }).click()
+  await expect(page.locator('summary').first()).toContainText('CA')
 })

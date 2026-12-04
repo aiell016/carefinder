@@ -49,3 +49,15 @@ footer { color: #435269; padding-block: 1.4rem 2rem; }
 .skip:focus { left: 1rem; top: .4rem; z-index: 5; background: white; padding: .5rem; }
 :focus-visible { outline: 3px solid #ab6202; outline-offset: 3px; }
 @media (max-width: 38rem) { .hero img { display: none; } .bar { align-items: start; } nav { gap: .7rem; font-size: .92rem; } .field-grid, .search { grid-template-columns: 1fr; } }
+.near-panel label { display: grid; gap: .3rem; font-weight: 600; }
+.radius { max-width: 12rem; }
+.near-origins, .zip-search { display: flex; align-items: end; gap: .85rem; flex-wrap: wrap; }
+.near-origins { margin-top: 1rem; }
+.near-origins > span { align-self: end; padding-bottom: .65rem; color: #42576d; }
+.zip-search input { max-width: 11rem; }
+.result-origin { margin-top: 0; color: #42576d; }
+summary .inline-note { display: inline; margin: 0; }
+@media (max-width: 38rem) {
+  .near-origins { align-items: start; flex-direction: column; }
+  .near-origins > span { align-self: start; padding: 0; }
+}

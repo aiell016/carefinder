@@ -37,8 +37,8 @@ async function save(remove = false) {
   <form v-if="hospital" @submit.prevent="save(false)">
     <p>Facility ID {{ hospital.provider_id }}</p>
     <div class="field-grid">
-      <label v-for="(label, key) in fields" :key="key">{{ label }}<input v-model="hospital[key]" :maxlength="key === 'state' ? 2 : 250" required></label>
-      <label>Emergency services<select v-model="hospital.emergency_services"><option :value="true">Yes</option><option :value="false">No</option></select></label>
+      <label v-for="(label, key) in fields" :key="key">{{ label }}<input v-model="hospital[key]" :maxlength="key === 'state' ? 2 : 250" :required="['hospital_name', 'city', 'state', 'zip_code', 'hospital_type'].includes(key)"></label>
+      <label>Emergency services<select v-model="hospital.emergency_services"><option :value="null">Not reported</option><option :value="true">Yes</option><option :value="false">No</option></select></label>
       <label>Latitude<input v-model.number="hospital.location.latitude" type="number" step="any" min="-90" max="90"></label>
       <label>Longitude<input v-model.number="hospital.location.longitude" type="number" step="any" min="-180" max="180"></label>
     </div>

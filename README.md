@@ -29,11 +29,13 @@ Free Render web services sleep after 15 minutes of inactivity. Atlas Free can pa
 
 ## Data and updates
 
-The bundled release is **October 26, 2026**, with **5,435 facilities** in the CMS Hospital General Information dataset (`xubh-q36u`). It contains public facility attributes, including addresses, phone numbers, county, ownership, type, reported emergency services, overall star rating, and the Birthing-Friendly designation. An unavailable star rating is `null`. A blank designation is `null` and appears as “Not listed.” Coordinates start as null because this CMS file does not supply them. Existing Heroku accounts or local edits require a separate export from their owner.
+The bundled directory combines CMS Hospital General Information with the HRSA Hospitals map layer. The December 2026 snapshot contains 6,213 distinct provider IDs, including 778 additional hospital records. The importer keeps the CMS listing when the two sources share an ID. Additional listings must identify a hospital subtype. Transplant program IDs are excluded from additions because they can duplicate their host hospital. Missing services and bed counts remain unreported.
 
-[CMS dataset](https://data.cms.gov/provider-data/dataset/xubh-q36u) · [CMS overall rating methodology](https://data.cms.gov/provider-data/topics/hospitals/overall-hospital-quality-star-rating)
+Nearby search uses matched HRSA map points or a labeled Census ZIP-area estimate. ZIP searches use 2026 Gazetteer reference points. Records with no usable point remain available in the text and state searches. A visitor can grant location access or supply a five-digit ZIP. Device coordinates are sent in the search request body and are not saved to an account or the database.
 
-Run `python scripts/prepare-cms.py` to regenerate the compressed snapshot and provenance manifest from CMS. Review and commit both files together. On startup, a newer bundled release updates untouched facilities, adds new listings, and retires unedited entries missing from that release. Locally edited entries and local removals are preserved. The original CMS file URL, date, checksum, and row count are recorded in `server/data/source.json`.
+[CMS Hospital General Information](https://data.cms.gov/provider-data/dataset/xubh-q36u) · [HRSA Hospitals](https://gisportal.hrsa.gov/server/rest/services/HealthCareFacilities/HealthCareFacilities/MapServer/1) · [2026 Census Gazetteer](https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.2026.html)
+
+Run `python scripts/prepare-cms.py` to regenerate both compressed archives and the provenance manifest in `server/data`. Commit all three together. Startup imports changes by provider ID, preserves local edits and removals, and retires missing unedited records. The manifest records source URLs, data versions, counts, and checksums.
 
 ## API
 
@@ -46,6 +48,8 @@ The canonical prefix is `/api`. The original bare `/users/…` and `/hospitals/�
 | POST | /users/login, /users/logout | Sign in with email/password or revoke the active session |
 | GET | /users/me | Signed-in account and current role |
 | GET | /hospitals/city/:city, /hospitals/county/:county, /hospitals/state/:state | Case-insensitive exact match |
+| POST | /hospitals/nearby | Public. JSON body with either `zip` or numeric `latitude` and `longitude`. Optional `radius` in miles (1–250), `limit` and `offset`. Returns nearest first with `distance_miles` and `X-Total-Count`. |
+| GET | /hospitals/zip/:zip | Exact ZIP code search, including records without coordinates. |
 | GET | /hospitals/city_state/:city/:state | Combined location filter |
 | GET | /hospitals/name/:text, /hospitals/type/:text | Literal substring match |
 | GET | /hospitals/id/:provider_id, /hospitals/emergency/:trueOrFalse | Facility ID or reported emergency services |

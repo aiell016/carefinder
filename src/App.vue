@@ -23,6 +23,7 @@ async function logout() {
   <header><div class="bar">
     <RouterLink class="brand" to="/home"><img :src="mark" alt="">Care Finder</RouterLink>
     <nav aria-label="Main navigation">
+      <RouterLink to="/nearby">Nearby</RouterLink>
       <RouterLink to="/find">Find care</RouterLink>
       <RouterLink to="/list">State lists</RouterLink>
       <RouterLink to="/about">About</RouterLink>

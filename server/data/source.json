@@ -3,6 +3,16 @@
   "identifier": "xubh-q36u",
   "modified": "2026-10-26",
   "source": "https://data.cms.gov/provider-data/sites/default/files/resources/d3bf87c5505155f549d603688414f3c6_1793059553/Hospital_General_Information_2.csv",
-  "records": 5435,
-  "source_sha256": "ff2a82a7149975fb86348e7f901aa3bcd9f3701e8b0ecd0ab34702df193ff559"
+  "source_sha256": "ff2a82a7149975fb86348e7f901aa3bcd9f3701e8b0ecd0ab34702df193ff559",
+  "cms_records": 5435,
+  "records": 6213,
+  "additional_records": 778,
+  "hrsa_source": "https://gisportal.hrsa.gov/server/rest/services/HealthCareFacilities/HealthCareFacilities/MapServer/1",
+  "hrsa_retrieved_utc": "2026-12-04",
+  "census_source": "https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2026_Gazetteer/2026_Gaz_zcta_national.zip",
+  "zip_areas": 33791,
+  "zip_sha256": "babedb547e86c77e4e7f3b3620655aaa7c012e8340b35a385a08fde233a37ba3",
+  "mapped": 6164,
+  "area_estimates": 296,
+  "directory_sha256": "afe9267f0690bb53f4a7d550c7acbf421a168274bed37c880592951118db7ff8"
 }

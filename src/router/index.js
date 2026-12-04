@@ -1,5 +1,6 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 import Home from '../pages/home.vue'
+import Nearby from '../pages/nearby.vue'
 import Find from '../pages/find.vue'
 import About from '../pages/about.vue'
 import Login from '../pages/login.vue'
@@ -12,6 +13,7 @@ const router = createRouter({ history: createWebHashHistory(), routes: [
   { path: '/home', component: Home },
   { path: '/about', component: About },
   { path: '/login', component: Login },
+  { path: '/nearby', component: Nearby },
   { path: '/find', component: Find },
   { path: '/list', component: Find, props: { list: true } },
   { path: '/wisconsin', redirect: { path: '/list', query: { state: 'WI' } } },
@@ -24,6 +26,6 @@ router.beforeEach(to => {
   if (to.meta.admin && !account.value?.admin) return '/find'
 })
 export function directoryReturn(value) {
-  return typeof value === 'string' && /^\/(?:find|list)(?:\?|$)/.test(value) ? value : '/find'
+  return typeof value === 'string' && /^\/(?:find|list|nearby)(?:\?|$)/.test(value) ? value : '/find'
 }
 export default router

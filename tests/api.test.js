@@ -85,6 +85,58 @@ test('all eight original array endpoints, exact ID and paging', async () => {
   assert.notEqual((await lookup('state/WI?limit=1'))[0].provider_id, (await lookup('state/WI?limit=1&offset=1'))[0].provider_id)
   assert.equal((await call('/api/hospitals/emergency/unknown')).status, 400)
 })
+test('national snapshot expands listings and maps the advertised coverage', async () => {
+  const hospitals = db.collection('hospitals')
+  assert.equal(await hospitals.countDocuments({ cms_listed: false }), source.additional_records)
+  assert.equal(await hospitals.countDocuments({ geo: { $type: 'object' } }), source.mapped)
+  assert.equal((await hospitals.distinct('state')).length, 56)
+  const facility = await hospitals.findOne({ cms_listed: false, reported_beds: { $gt: 0 } })
+  assert.equal(facility.emergency_services, null)
+})
+
+test('public nearby search sorts, respects distance, pages and validates the origin', async () => {
+  const nearby = body => call('/api/hospitals/nearby', 'POST', body, null)
+  const query = { zip: '02115', radius: 25, limit: 2 }
+  const response = await nearby(query)
+  assert.equal(response.status, 200)
+  assert(Number(response.headers.get('X-Total-Count')) > 2)
+  const rows = await response.json()
+  assert.equal(rows.length, 2)
+  assert(rows.every(h => h.state === 'MA' && h.distance_miles >= 0 && h.distance_miles <= 25))
+  assert(rows[1].distance_miles >= rows[0].distance_miles)
+  const next = await (await nearby({ ...query, offset: 2 })).json()
+  assert(!rows.some(h => h.provider_id === next[0].provider_id))
+  const point = { latitude: 42.52, longitude: -87.83 }
+  const crossBorder = await (await nearby({ ...point, radius: 30, limit: 100 })).json()
+  assert(crossBorder.some(h => h.state === 'WI') && crossBorder.some(h => h.state === 'IL'))
+  assert.deepEqual(await (await nearby({ latitude: 0, longitude: 0, radius: 1 })).json(), [])
+  for (const invalid of [{}, { zip: '00000' }, { zip: '90210', ...point }, { longitude: 181, latitude: 10 }, { ...point, radius: 0 }]) {
+    assert.equal((await nearby(invalid)).status, 400)
+  }
+})
+
+test('upgrade from the original CMS hash reindexes existing listings without undoing local edits', async () => {
+  const collection = db.collection('hospitals')
+  const prior = await collection.findOne({ provider_id: '010005' })
+  await collection.updateOne({ _id: prior._id }, {
+    $set: { phone_number: '5555550123', edited: true, source_hash: source.source_sha256,
+      location: { longitude: -86.16, latitude: 34.22 } },
+    $unset: { geo: '', location_source: '', reported_beds: '' }
+  })
+  await db.collection('metadata').replaceOne({ _id: 'cms' }, {
+    _id: 'cms', modified: source.modified, source_sha256: source.source_sha256
+  })
+  await initialize(db)
+  const migrated = await collection.findOne({ _id: prior._id })
+  assert.equal(migrated.phone_number, '5555550123')
+  assert.equal(migrated.reported_beds, prior.reported_beds)
+  assert.equal(migrated.location_source, 'local')
+  assert.deepEqual(migrated.geo.coordinates, [-86.16, 34.22])
+  assert.equal(migrated.revision, prior.revision + 1)
+  await initialize(db)
+  assert.equal((await collection.findOne({ _id: prior._id })).revision, migrated.revision)
+})
+
 test('admin edits persist after reconnect, reject stale writes, and removal survives seeding', async () => {
   await db.collection('users').updateOne({ email: credentials.email }, { $set: { admin: true } })
   const path = '/api/hospitals/id/010001'
