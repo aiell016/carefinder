@@ -29,3 +29,34 @@ jobs:
       - run: npm test
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser
+
+  deploy:
+    name: Deploy to Render
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: carefinder-production-deploy
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+      - name: Trigger tested revision
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        shell: bash
+        run: |
+          if [[ -z "$RENDER_DEPLOY_HOOK_URL" ]]; then
+            echo "::error::RENDER_DEPLOY_HOOK_URL repository secret is missing."
+            exit 1
+          fi
+          current="$(git ls-remote origin refs/heads/master | cut -f1)"
+          if [[ "$current" != "$GITHUB_SHA" ]]; then
+            echo "Skipping superseded revision."
+            exit 0
+          fi
+          code="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' --max-time 45 --request POST --url-query "ref=$GITHUB_SHA" "$RENDER_DEPLOY_HOOK_URL")"
+          case "$code" in
+            200|202) echo "Render accepted deployment (HTTP $code)." ;;
+            *) echo "::error::Render rejected deployment (HTTP $code)."; exit 1 ;;
+          esac
