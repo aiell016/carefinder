@@ -81,3 +81,20 @@ test('denied location leaves ZIP search available', async ({ page }) => {
   await page.getByLabel('ZIP code').press('Enter')
   await expect(page.locator('summary').first()).toContainText('CA')
 })
+
+test('ZIP submission takes precedence over a pending automatic location lookup', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'geolocation', {
+    value: { getCurrentPosition: success => {
+      window.finishTestLocation = () => success({ coords: { latitude: 42.585, longitude: -87.82 } })
+    } }
+  }))
+  await page.goto('/')
+  await expect(page.getByRole('status')).toContainText('Finding your location')
+  await page.getByLabel('ZIP code').fill('02115')
+  await page.getByLabel('ZIP code').press('Enter')
+  const results = page.getByRole('region', { name: 'Nearby results' })
+  await expect(results).toContainText('ZIP 02115')
+  await page.evaluate(() => window.finishTestLocation())
+  await expect(results).toContainText('ZIP 02115')
+  await expect(results.locator('summary').first()).toContainText('MA')
+})
