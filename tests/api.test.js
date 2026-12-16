@@ -161,7 +161,11 @@ test('admin edits persist after reconnect, reject stale writes, and removal surv
     assert.deepEqual(await (await call(path)).json(), [])
     assert.equal((await fetch(url + '/api/users/logout', { method: 'POST', headers: { cookie, 'Content-Type': 'application/json' }, body: '{}' })).status, 204)
     assert.equal((await call('/api/users/me')).status, 401)
-  } finally { await second.close() }
+  } finally {
+    if (server?.listening) await new Promise(resolve => server.close(resolve))
+    await second.close()
+    await listen(db)
+  }
 })
 
 test('administrator user management protects credentials, revokes sessions, and confirms deletion', async () => {
