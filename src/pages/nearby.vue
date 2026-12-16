@@ -1,5 +1,5 @@
 <script setup>
-import { onBeforeUnmount, ref, shallowRef } from 'vue'
+import { onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { request } from '../components/http.js'
 import HospitalResults from '../components/HospitalResults.vue'
 
@@ -47,16 +47,18 @@ function locate() {
     lookup({ latitude: Number(coords.latitude.toFixed(4)), longitude: Number(coords.longitude.toFixed(4)) })
   }, (e) => {
     if (ticket !== sequence) return
-    error.value = e.code === 1 ? 'Location access is off. Enter a ZIP code to search nearby.' : 'Your location could not be found. Enter a ZIP code to search nearby.'
+    error.value = e.code === 1 ? 'Location access is off. Enter a ZIP code to search nearby, or enable location access in your browser settings and try again.' : 'Your location could not be found. Enter a ZIP code to search nearby.'
     phase.value = ''
   }, { maximumAge: 60000, timeout: 12000 })
 }
+// Geolocation uses the browser’s own permission prompt and respects denial.
+onMounted(locate)
 </script>
 
 <template>
   <section class="panel near-panel">
     <h1>Hospitals near you</h1>
-    <p>Search from your current location or the center of a U.S. ZIP area.</p>
+    <p>CareFinder searches near your location when permitted. You can also enter a U.S. ZIP code.</p>
     <label class="radius">Search radius<select v-model.number="radius" @change="origin && lookup(origin)">
       <option v-for="miles in [10, 25, 50, 100, 250]" :key="miles" :value="miles">{{ miles }} miles</option>
     </select></label>
@@ -64,11 +66,11 @@ function locate() {
       <button class="primary" type="button" @click="locate">Use my location</button>
       <span>or</span>
       <form class="zip-search" @submit.prevent="lookup({ zip })">
-        <label>ZIP code<input v-model.trim="zip" required inputmode="numeric" autocomplete="postal-code" pattern="[0-9]{5}" maxlength="5" placeholder="e.g. 53140"></label>
-        <button>Search by ZIP</button>
+        <label>ZIP code<input v-model.trim="zip" required inputmode="numeric" enterkeyhint="search" autocomplete="postal-code" pattern="[0-9]{5}" maxlength="5" placeholder="e.g. 53140"></label>
+        <button type="submit">Search by ZIP</button>
       </form>
     </div>
-    <p><RouterLink to="/find">Search by city, name, or services</RouterLink></p>
+    <p><RouterLink to="/find">Search by city, name, or services</RouterLink> · <RouterLink to="/home">About the directory</RouterLink></p>
   </section>
   <p v-if="phase === 'locating'" role="status">Finding your location…</p>
   <p v-if="phase === 'searching'" role="status">Searching for nearby hospitals…</p>

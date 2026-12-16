@@ -9,7 +9,7 @@ import Missing from '../pages/404.vue'
 import { account } from '../components/http.js'
 
 const router = createRouter({ history: createWebHashHistory(), routes: [
-  { path: '/', redirect: '/home' },
+  { path: '/', redirect: '/nearby' },
   { path: '/home', component: Home },
   { path: '/about', component: About },
   { path: '/login', component: Login },

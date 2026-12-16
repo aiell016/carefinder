@@ -4,7 +4,7 @@ import { MongoClient } from 'mongodb'
 
 test('a visitor can search, open hospital details and browse the state lists', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('link', { name: 'Search hospitals', exact: true }).click()
+  await page.getByRole('link', { name: 'Find care', exact: true }).click()
   await page.getByLabel('City', { exact: true }).fill('Kenosha')
   await page.getByRole('button', { name: 'Search', exact: true }).click()
   await page.getByText('AURORA MEDICAL CENTER KENOSHA', { exact: true }).click()
@@ -58,12 +58,11 @@ test('register, find a Kenosha hospital, edit as admin, sign out and sign back i
 test('nearby search uses an opted-in device location and a ZIP in another region', async ({ page, context }) => {
   await context.grantPermissions(['geolocation'])
   await context.setGeolocation({ latitude: 42.585, longitude: -87.82 })
-  await page.goto('/#/nearby')
-  await page.getByRole('button', { name: 'Use my location' }).click()
+  await page.goto('/')
   const results = page.getByRole('region', { name: 'Nearby results' })
   await expect(results.locator('summary').first()).toContainText('WI')
   await page.getByLabel('ZIP code').fill('02115')
-  await page.getByRole('button', { name: 'Search by ZIP' }).click()
+  await page.getByLabel('ZIP code').press('Enter')
   await expect(results.locator('summary').first()).toContainText('MA')
   await expect(page).toHaveURL(/#\/nearby$/)
   await page.getByLabel('Search radius').selectOption('50')
@@ -77,9 +76,8 @@ test('denied location leaves ZIP search available', async ({ page }) => {
     value: { getCurrentPosition: (_success, failure) => failure({ code: 1 }) }
   }))
   await page.goto('/#/nearby')
-  await page.getByRole('button', { name: 'Use my location' }).click()
   await expect(page.getByRole('alert')).toContainText('Enter a ZIP')
   await page.getByLabel('ZIP code').fill('90210')
-  await page.getByRole('button', { name: 'Search by ZIP' }).click()
+  await page.getByLabel('ZIP code').press('Enter')
   await expect(page.locator('summary').first()).toContainText('CA')
 })
