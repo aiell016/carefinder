@@ -27,6 +27,7 @@ async function logout() {
       <RouterLink to="/find">Find care</RouterLink>
       <RouterLink to="/list">State lists</RouterLink>
       <RouterLink to="/about">About</RouterLink>
+      <RouterLink v-if="account?.admin" to="/admin/users">Users</RouterLink>
       <button v-if="account" class="sign" @click="logout">Sign out</button>
       <RouterLink v-else class="sign" to="/login">Sign in</RouterLink>
     </nav>

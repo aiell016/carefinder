@@ -61,3 +61,17 @@ Hospital searches and facility lookups are public. They return an array, includi
 ## Verification
 
 With a local MongoDB running, use `npm test` for HTTP integration tests, including session revocation, all eight searches, roles, write conflicts, persistence, and CMS import behavior. For the browser flow, run `npm run build`, `npx playwright install chromium`, and `npm run test:browser`. Both suites create and clean up uniquely named test databases. Use a disposable local MongoDB or CI service with permission to create those databases. GitHub Actions runs the checks with a MongoDB 8 service.
+
+## User management and verification
+
+Administrators can open **Users** from the main menu. Search registered accounts, view creation and last sign-in dates when available, suspend or reactivate readers, and permanently delete a reader after confirming the email address. Suspension and deletion revoke sessions. Administrator accounts are protected, and credentials/session tokens are never returned by the administration endpoints.
+
+New production registrations require email verification. Existing accounts continue to work and can request a verification link voluntarily. Configure a Resend free transactional email account, verify the sender domain in DNS, and add a sending-only `RESEND_API_KEY` as a private Render environment variable. The default sender is `Care Finder <support@stillmatter3d.com>`. Override with `VERIFICATION_FROM` only if needed. Set `PUBLIC_APP_ORIGIN` if using a different HTTPS production URL. Do not put secrets in GitHub or logs. If delivery is not configured, new production registrations are temporarily unavailable; public hospital search and existing sign-ins still work. Verification links expire in 24 hours and require an explicit confirmation; users may request a new link with their email and password.
+
+| Method | Path after /api | Behavior |
+| --- | --- | --- |
+| POST | /users/resend-verification | Email and password; request another confirmation link |
+| POST | /users/verify-email | Confirm a single-use verification token |
+| GET | /users/admin/accounts | Admin only; search, status filter, paging |
+| PATCH | /users/admin/accounts/:id | Admin only; suspend/reactivate an ordinary user |
+| DELETE | /users/admin/accounts/:id | Admin only; permanently delete ordinary user, with `confirmEmail` |

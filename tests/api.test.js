@@ -11,8 +11,8 @@ const client = new MongoClient(uri, { serverSelectionTimeoutMS: 6000 })
 const db = client.db(name)
 const credentials = { email: 'test@example.test', password: randomUUID(), firstName: 'Test', lastName: 'Reader' }
 let server, url, token, cookie
-async function listen(database) {
-  server = createApp(database).listen(0, '127.0.0.1')
+async function listen(database, options) {
+  server = createApp(database, options).listen(0, '127.0.0.1')
   await new Promise(resolve => server.once('listening', resolve))
   url = 'http://127.0.0.1:' + server.address().port
 }
@@ -162,4 +162,83 @@ test('admin edits persist after reconnect, reject stale writes, and removal surv
     assert.equal((await fetch(url + '/api/users/logout', { method: 'POST', headers: { cookie, 'Content-Type': 'application/json' }, body: '{}' })).status, 204)
     assert.equal((await call('/api/users/me')).status, 401)
   } finally { await second.close() }
+})
+
+test('administrator user management protects credentials, revokes sessions, and confirms deletion', async () => {
+  const adminLogin = await call('/api/users/login', 'POST', credentials, null)
+  assert.equal(adminLogin.status, 200)
+  const adminToken = (await adminLogin.json()).token
+  const reader = { ...credentials, email: 'managed@example.test', firstName: 'Managed' }
+  const signup = await call('/api/users/register', 'POST', reader, null)
+  assert.equal(signup.status, 201)
+  const readerToken = (await signup.json()).token
+  const path = '/api/users/admin/accounts'
+  assert.equal((await call(path, 'GET', undefined, null)).status, 401)
+  assert.equal((await call(path, 'GET', undefined, readerToken)).status, 403)
+  const list = await call(path + '?q=managed', 'GET', undefined, adminToken)
+  assert.equal(list.status, 200)
+  const { users, total } = await list.json()
+  assert.equal(total, 1)
+  const account = users[0]
+  assert.equal(account.email, reader.email)
+  assert.equal(account.disabled, false)
+  assert(account.createdAt && account.lastLoginAt)
+  for (const key of ['hash', 'salt', 'token', 'password', 'accountVersion']) assert.equal(key in account, false)
+  assert.equal((await (await call(path + '?q=.*', 'GET', undefined, adminToken)).json()).total, 0)
+  const record = path + '/' + account.id
+  assert.equal((await call(record, 'PATCH', { disabled: true }, readerToken)).status, 403)
+  assert.equal((await call(record, 'DELETE', { confirmEmail: account.email }, readerToken)).status, 403)
+  const suspended = await call(record, 'PATCH', { disabled: true }, adminToken)
+  assert.equal(suspended.status, 200)
+  assert.equal((await suspended.json()).disabled, true)
+  assert.equal((await call('/api/users/me', 'GET', undefined, readerToken)).status, 401)
+  assert.equal((await call('/api/users/login', 'POST', reader, null)).status, 401)
+  assert.equal((await (await call(path + '?status=suspended', 'GET', undefined, adminToken)).json()).total, 1)
+  assert.equal((await call(record, 'PATCH', { disabled: false }, adminToken)).status, 200)
+  assert.equal((await call('/api/users/me', 'GET', undefined, readerToken)).status, 401)
+  const newLogin = await call('/api/users/login', 'POST', reader, null)
+  assert.equal(newLogin.status, 200)
+  const freshToken = (await newLogin.json()).token
+  assert.equal((await call(record, 'DELETE', { confirmEmail: 'wrong@example.test' }, adminToken)).status, 404)
+  assert.equal((await call('/api/users/me', 'GET', undefined, freshToken)).status, 200)
+  assert.equal((await call(record, 'DELETE', { confirmEmail: account.email }, adminToken)).status, 204)
+  assert.equal((await call('/api/users/me', 'GET', undefined, freshToken)).status, 401)
+  assert.equal(await db.collection('users').countDocuments({ email: reader.email }), 0)
+  const admin = await db.collection('users').findOne({ email: credentials.email })
+  assert.equal((await call(path + '/' + admin._id, 'PATCH', { disabled: true }, adminToken)).status, 404)
+  assert.equal((await call(path + '/' + admin._id, 'DELETE', { confirmEmail: admin.email }, adminToken)).status, 404)
+  assert.equal((await call('/api/users/me', 'GET', undefined, adminToken)).status, 200)
+})
+
+test('email verification is required for new accounts, with single-use expiring links', async () => {
+  await new Promise(resolve => server.close(resolve))
+  const outbox = []
+  await listen(db, { sendVerification: async (email, token) => { outbox.push({ email, token }) } })
+  const reader = { ...credentials, email: 'verify@example.test' }
+  const signup = await call('/api/users/register', 'POST', reader, null)
+  assert.equal(signup.status, 201)
+  const pending = await signup.json()
+  assert.equal(pending.verificationRequired, true)
+  assert.equal(pending.token, undefined)
+  assert.equal(signup.headers.get('set-cookie'), null)
+  assert.equal(outbox.length, 1)
+  assert.equal(outbox[0].email, reader.email)
+  const first = outbox[0].token
+  const account = await db.collection('users').findOne({ email: reader.email })
+  assert.notEqual(account.verificationHash, first)
+  assert.equal((await call('/api/users/login', 'POST', reader, null)).status, 403)
+  assert.equal((await call('/api/users/resend-verification', 'POST', reader, null)).status, 429)
+  await db.collection('users').updateOne({ _id: account._id }, { $set: { verificationSentAt: new Date(0), verificationExpiresAt: new Date(0) } })
+  assert.equal((await call('/api/users/verify-email', 'POST', { token: first }, null)).status, 400)
+  assert.equal((await call('/api/users/resend-verification', 'POST', reader, null)).status, 202)
+  assert.equal(outbox.length, 2)
+  assert.notEqual(outbox[1].token, first)
+  assert.equal((await call('/api/users/verify-email', 'POST', { token: first }, null)).status, 400)
+  const verify = await call('/api/users/verify-email', 'POST', { token: outbox[1].token }, null)
+  assert.equal(verify.status, 200)
+  assert.equal((await call('/api/users/verify-email', 'POST', { token: outbox[1].token }, null)).status, 400)
+  assert.equal((await call('/api/users/login', 'POST', reader, null)).status, 200)
+  const stored = await db.collection('users').findOne({ _id: account._id })
+  assert(stored.emailVerifiedAt instanceof Date)
+  assert.equal(stored.verificationHash, undefined)
 })

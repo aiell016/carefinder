@@ -10,7 +10,7 @@ export async function request(path, { method = 'GET', body, signal } = {}) {
   if (response.status === 204) return {}
   const data = await response.json()
   if (!response.ok) {
-    if (response.status === 401 && !path.startsWith('/users/')) account.value = null
+    if (response.status === 401 && (!path.startsWith('/users/') || path.startsWith('/users/admin/'))) account.value = null
     throw new Error(data.error || 'Request failed.')
   }
   return { data, total: Number(response.headers.get('X-Total-Count') || 0) }

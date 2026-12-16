@@ -3,7 +3,7 @@ import { users } from './auth.js'
 import { hospitals } from './hospitals.js'
 import { source } from './database.js'
 
-export function createApp(db) {
+export function createApp(db, options) {
   const app = express()
   app.disable('x-powered-by')
   // Set only when the deployment has a known, fixed proxy topology.
@@ -16,7 +16,7 @@ export function createApp(db) {
   }, express.json({ limit: '16kb' }))
   api.get('/health', async (_req, res) => { await db.command({ ping: 1 }); res.json({ status: 'ok' }) })
   api.get('/source', (_req, res) => res.json(source))
-  api.use('/users', users(db))
+  api.use('/users', users(db, options))
   api.use('/hospitals', hospitals(db))
   app.use('/api', api, (_req, res) => res.status(404).json({ error: 'Unknown API route.' }))
   // Earlier clients used bare /users and /hospitals paths with x-access-token.

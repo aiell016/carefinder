@@ -26,6 +26,8 @@ export async function initialize(db) {
     hospitals.createIndex({ state: 1, city: 1 }),
     hospitals.createIndex({ geo: '2dsphere' }),
     db.collection('users').createIndex({ email: 1 }, { unique: true }),
+    db.collection('users').createIndex({ verificationHash: 1 }, { sparse: true }),
+    db.collection('sessions').createIndex({ user: 1 }),
     db.collection('sessions').createIndex({ expires: 1 }, { expireAfterSeconds: 0 })
   ])
   const metadata = db.collection('metadata')
