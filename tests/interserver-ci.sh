@@ -25,6 +25,11 @@ db -e 'CREATE DATABASE carefinder_preview'
 CAREFINDER_TEST_DATABASE=carefinder_preview CF_PREVIEW=1 php "$tmp/site/private/import.php" --preview
 node tests/interserver-fixture.mjs "$tmp/snapshot.gz"
 php "$tmp/site/private/import.php" "$tmp/snapshot.gz"
+php "$tmp/site/private/import.php" --verify "$tmp/snapshot.gz"
+db -e 'UPDATE cf_hospitals SET revision=revision+1 WHERE provider_id="010001"'
+if php "$tmp/site/private/import.php" --verify "$tmp/snapshot.gz"; then echo 'Missed revision mismatch'; exit 1; fi
+db -e 'UPDATE cf_hospitals SET revision=revision-1 WHERE provider_id="010001"'
+php "$tmp/site/private/import.php" --verify "$tmp/snapshot.gz"
 if php "$tmp/site/private/import.php" "$tmp/snapshot.gz"; then echo 'Unsafe repeat import'; exit 1; fi
 test "$(db -e 'SELECT COUNT(*) FROM cf_hospitals WHERE revision=2')" = 5435
 test "$(db -e 'SELECT COUNT(*) FROM cf_hospitals WHERE latitude IS NOT NULL')" = 6164

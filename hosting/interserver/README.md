@@ -21,3 +21,9 @@ Keep a restorable backup. Pause writes on the legacy app for the final snapshot.
 4. Test the new virtual host and certificate before routing public traffic. Check `/api/health`, `/api/source`, `/api/hospitals/city/Kenosha`, ZIP search, the map and denial of unauthenticated account management. Confirm private files cannot be served. Use an authorized test account for mail, sign-in and sign-out. Add the Cloudflare record for the new host only after verification, then check the same paths over public HTTPS. Update public links once the move is confirmed.
 
 Keep the previous deployment and database available for rollback. Before any new writes, rollback can restore the earlier DNS settings and resume the old application. After new writes, freeze them first and reconcile the changes before switching traffic back. Do not delete either database as part of a switch.
+
+## Verify a restore before accepting writes
+
+Restore a private, transactionally consistent dump into a second empty schema. Use a private copy of the release configured for that schema, then run `php private/import.php --verify /absolute/private/snapshot.json.gz` before opening it for writes. The verifier uses a read-only transaction. It compares all imported columns, including IDs, roles, account verifiers, revisions, retirement flags, and the manifest, and checks that no sessions or rate limits were seeded. Coordinates allow a rounding difference below 1e-10 degrees. Verification stops on divergence and reports the field without printing values. For a directory-only rehearsal use `--verify --preview`.
+
+After pausing legacy registrations and edits, repeat verification against the final snapshot. A failed comparison means the earlier restore is stale. Keep the target closed and use another empty database for a fresh import. Do not rerun the importer on a populated schema. The verifier is designed for a new database, before any user has logged in or made changes.

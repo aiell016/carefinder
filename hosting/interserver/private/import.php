@@ -83,8 +83,32 @@ function zipRows(array $zips):Generator{
         yield [(string)$zip,$p[1],$p[0]];
     }
 }
+
+// Compare every field, including legacy identifiers and credentials. Never log row values.
+function verifyRows(PDO $db,string $table,array $columns,iterable $rows):void {
+    $actual=[];
+    $stmt=$db->query('SELECT '.implode(',',$columns).' FROM '.$table);
+    while($row=$stmt->fetch(PDO::FETCH_NUM)) $actual[$row[0]]=$row;
+    foreach($rows as $row){
+        $found=$actual[$row[0]]??null;
+        checkImport($found!==null,"Missing record in $table.");
+        foreach($row as $i=>$expected){
+            $value=$found[$i];
+            if(in_array($columns[$i],['latitude','longitude'],true)&&$expected!==null){
+                $ok=is_numeric($value)&&abs((float)$value-(float)$expected)<1e-10;
+            }else{
+                $ok=$value===$expected||($expected!==null&&$value!==null&&(string)$value===(string)$expected);
+            }
+            checkImport($ok,"Field mismatch in $table.".$columns[$i]);
+        }
+        unset($actual[$row[0]]);
+    }
+    checkImport(!$actual,"Unexpected records in $table.");
+}
 try {
-    checkImport($argc===2,'Usage: php private/import.php --preview OR /absolute/private/snapshot.json.gz');
+    $verify=$argc===3&&$argv[1]==='--verify';
+    checkImport($verify||($argc===2&&$argv[1]!=='--verify'),'Usage: php private/import.php [--verify] (--preview | /absolute/private/snapshot.json.gz)');
+    if($verify)array_shift($argv);
     $preview=$argv[1]==='--preview';
     $data=__DIR__.'/data/';
     $source=json_decode(file_get_contents($data.'source.json'),true,32,JSON_THROW_ON_ERROR);
@@ -104,8 +128,9 @@ try {
         checkImport(($snapshot['format']??null)===1&&array_is_list($hospitals)&&array_is_list($users)
             &&$snapshot['counts']['hospitals']===count($hospitals)&&$snapshot['counts']['users']===count($users),
             'Snapshot counts are inconsistent.');
-        foreach(['directory_sha256','zip_sha256','records'] as $key)
+        foreach(['directory_sha256','zip_sha256','records','modified','zip_areas'] as $key)
             checkImport($snapshot['source'][$key]===$source[$key],'Snapshot is from a different directory release.');
+        $source=$snapshot['source'];
         checkImport(!array_diff(array_column($directory,'provider_id'),array_column($hospitals,'provider_id')),
             'Snapshot is missing one or more providers.');
         if($users)checkImport(function_exists('sodium_crypto_pwhash_scryptsalsa208sha256'),'Legacy password support is required.');
@@ -117,29 +142,40 @@ try {
     $tables=['cf_hospitals','cf_users','cf_sessions','cf_auth_attempts','cf_source','cf_zip_areas'];
     $existing=$db->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN);
     checkImport(!array_diff($existing,$tables),'Use a separate Care Finder database.');
-    foreach($existing as $table){
-        checkImport(!$db->query("SELECT 1 FROM $table LIMIT 1")->fetchColumn(),'Target contains data. No records were replaced.');
-    }
-    foreach(['directory.sql','users.sql'] as $file){
-        foreach(explode(';',file_get_contents(__DIR__.'/'.$file)) as $ddl)
-            if(trim($ddl)!=='')$db->exec($ddl);
-    }
-    $db->beginTransaction();
-    $zipCount=insertRows($db,'cf_zip_areas',['zip_code','latitude','longitude'],zipRows($zips));
-    $hospitalCount=insertRows($db,'cf_hospitals',['provider_id','legacy_id',...CF_HOSPITAL_FIELDS,'emergency_services',
-        'latitude','longitude','location_source','facts','source_date','source_hash','edited','deleted','revision'],
-        facilityRows($hospitals,$source,$preview));
-    $userCount=insertRows($db,'cf_users',['id','email','first_name','last_name','password_hash','legacy_salt','admin','disabled',
+    $zipColumns=['zip_code','latitude','longitude'];
+    $hospitalColumns=['provider_id','legacy_id',...CF_HOSPITAL_FIELDS,'emergency_services',
+        'latitude','longitude','location_source','facts','source_date','source_hash','edited','deleted','revision'];
+    $userColumns=['id','email','first_name','last_name','password_hash','legacy_salt','admin','disabled',
         'verification_required','account_version','created_at','last_login_at','email_verified_at','verification_hash',
-        'verification_expires_at','verification_sent_at'],userRows($users));
-    foreach(['cf_hospitals'=>$hospitalCount,'cf_users'=>$userCount,'cf_zip_areas'=>$zipCount] as $table=>$expected){
-        checkImport((int)$db->query("SELECT COUNT(*) FROM $table")->fetchColumn()===$expected,'Row count mismatch.');
+        'verification_expires_at','verification_sent_at'];
+    if($verify){
+        $db->exec('SET TRANSACTION READ ONLY');
+        $db->beginTransaction();
+    }else{
+        foreach($existing as $table){
+            checkImport(!$db->query("SELECT 1 FROM $table LIMIT 1")->fetchColumn(),'Target contains data. No records were replaced.');
+        }
+        foreach(['directory.sql','users.sql'] as $file){
+            foreach(explode(';',file_get_contents(__DIR__.'/'.$file)) as $ddl)
+                if(trim($ddl)!=='')$db->exec($ddl);
+        }
+        $db->beginTransaction();
+        insertRows($db,'cf_zip_areas',$zipColumns,zipRows($zips));
+        insertRows($db,'cf_hospitals',$hospitalColumns,facilityRows($hospitals,$source,$preview));
+        insertRows($db,'cf_users',$userColumns,userRows($users));
+        sql($db,'INSERT INTO cf_source (id,manifest,loaded_at) VALUES (1,?,UTC_TIMESTAMP(3))',[json_encode($source,JSON_THROW_ON_ERROR)]);
     }
+    verifyRows($db,'cf_zip_areas',$zipColumns,zipRows($zips));
+    verifyRows($db,'cf_hospitals',$hospitalColumns,facilityRows($hospitals,$source,$preview));
+    verifyRows($db,'cf_users',$userColumns,userRows($users));
+    verifyRows($db,'cf_source',['id','manifest'],[[1,json_encode($source,JSON_THROW_ON_ERROR)]]);
+    foreach(['cf_sessions','cf_auth_attempts'] as $table)
+        checkImport(!$db->query("SELECT 1 FROM $table LIMIT 1")->fetchColumn(),'Expected an unused target.');
+    $hospitalCount=count($hospitals);$zipCount=count($zips);$userCount=count($users);
     $mapped=(int)$db->query('SELECT COUNT(*) FROM cf_hospitals WHERE latitude IS NOT NULL')->fetchColumn();
     checkImport($mapped===count(array_filter($hospitals,fn($h)=>isset($h['location']['latitude']))),'Map point count mismatch.');
-    sql($db,'INSERT INTO cf_source (id,manifest,loaded_at) VALUES (1,?,UTC_TIMESTAMP(3))',[json_encode($source,JSON_THROW_ON_ERROR)]);
     $db->commit();
-    echo "Imported $hospitalCount facilities, $mapped mapped, $zipCount ZIP areas, $userCount accounts. No sessions transferred.\n";
+    echo ($verify?'Verified':'Imported and verified')." $hospitalCount facilities, $mapped mapped, $zipCount ZIP areas, $userCount accounts. No sessions transferred.\n";
 }catch(Throwable $e){
     if(isset($db)&&$db->inTransaction())$db->rollBack();
     $error=$e instanceof UnexpectedValueException?$e->getMessage():'Check input, database permissions, schema and PHP extensions.';

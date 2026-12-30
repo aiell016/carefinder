@@ -54,6 +54,10 @@ def directory():
     assert api('/api/hospitals/name/.*') == []
     api('/api/hospitals/emergency/unknown', expected=400)
     nearby = '/api/hospitals/nearby'
+    border, counts = request(nearby, 'POST', {'zip': '53140', 'radius': 25, 'limit': 100})
+    assert len(border) == int(counts['X-Total-Count']) == 13
+    assert sum(row['state'] == 'IL' for row in border) == 6
+    assert sum(row['state'] == 'WI' for row in border) == 7
     query = {'zip': '02115', 'radius': 25, 'limit': 2}
     rows, headers = request(nearby, 'POST', query)
     assert len(rows) == 2 and int(headers['X-Total-Count']) > 2
