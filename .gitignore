@@ -25,3 +25,8 @@ yarn-error.log*
 !.env.example
 test-results/
 playwright-report/
+
+# Private SQL deployment settings and exports
+hosting/interserver/private/config.php
+/carefinder-release/
+*.carefinder.json.gz
