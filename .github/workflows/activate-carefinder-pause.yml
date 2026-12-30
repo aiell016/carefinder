@@ -1,0 +1,38 @@
+name: Apply the tested Care Finder registration and edit pause
+on:
+  push:
+    branches: [hosting/render-write-pause]
+    paths: ['.github/workflows/activate-carefinder-pause.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    if: github.event.before == '9702e1859229c0cadc7822df1681c479f61e4eec'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: 9702e1859229c0cadc7822df1681c479f61e4eec
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run lint && node --test tests/cutover.test.js && npm run build
+  apply:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    concurrency:
+      group: carefinder-production-deploy
+      cancel-in-progress: false
+    steps:
+      - name: Request only the verified legacy write pause
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          test -n "$RENDER_DEPLOY_HOOK_URL"
+          code=$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 45 --request POST --url-query 'ref=9702e1859229c0cadc7822df1681c479f61e4eec' "$RENDER_DEPLOY_HOOK_URL")
+          echo "Deployment request status $code"
+          test "$code" = 200 || test "$code" = 202
