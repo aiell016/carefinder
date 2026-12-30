@@ -29,10 +29,16 @@ if php "$tmp/site/private/import.php" "$tmp/snapshot.gz"; then echo 'Unsafe repe
 test "$(db -e 'SELECT COUNT(*) FROM cf_hospitals WHERE revision=2')" = 5435
 test "$(db -e 'SELECT COUNT(*) FROM cf_hospitals WHERE latitude IS NOT NULL')" = 6164
 test "$(db -e 'SELECT COUNT(*) FROM cf_zip_areas')" = 33791
-php -S 127.0.0.1:8081 -t "$tmp/site/public_html" "$tmp/site/public_html/api.php" >"$tmp/server.log" 2>&1 &
+cat > "$tmp/site/router.php" <<'PHP'
+<?php
+if(preg_match('~^/(api|users|hospitals)(/|$)~',parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH)))require __DIR__.'/public_html/api.php';
+return false;
+PHP
+php -S 127.0.0.1:8081 -t "$tmp/site/public_html" "$tmp/site/router.php" >"$tmp/server.log" 2>&1 &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true' EXIT
 curl --retry 5 --retry-delay 1 --retry-connrefused -fsS http://127.0.0.1:8081/api/health
 python3 tests/interserver.py || { grep -E 'Care Finder request failed|Fatal error' "$tmp/server.log" | tail -6 || true; exit 1; }
 test "$(db -e 'SELECT COUNT(*) FROM cf_users WHERE legacy_salt IS NOT NULL')" = 0
+CHROME_BIN="$(command -v google-chrome)" node tests/interserver-browser.mjs
 test ! -e carefinder-release/private/config.php
