@@ -1,0 +1,17 @@
+Options -Indexes -MultiViews
+DirectoryIndex index.html
+RewriteEngine On
+RewriteCond %{HTTPS} !=on
+RewriteCond %{HTTP_HOST} ^carefinder\.aiello\.io(?::80)?$ [NC]
+RewriteRule ^(?!\.well-known/acme-challenge/) https://carefinder.aiello.io%{REQUEST_URI} [R=308,L]
+RewriteRule ^(?:vault|private_html)(?:/|$) - [F,L,NC]
+RewriteRule ^(?:private|server|scripts|tests|\.git)(?:/|$) - [F,L,NC]
+RewriteRule ^(?:api|users|hospitals)(?:/|$) api.php [END,QSA]
+<FilesMatch "(^\.|\.(sql|gz|env|ini|bak|log|map|sh)$)">
+  Require all denied
+</FilesMatch>
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set X-Frame-Options "SAMEORIGIN"
+</IfModule>

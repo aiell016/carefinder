@@ -1,0 +1,48 @@
+name: Test and package Care Finder for InterServer
+on:
+  pull_request:
+    branches: [master]
+    paths:
+      - 'hosting/interserver/**'
+      - 'scripts/*interserver*'
+      - 'tests/interserver*'
+      - '.github/workflows/interserver.yml'
+      - 'server/data/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: sql-check-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: local_ci_only
+          MARIADB_DATABASE: carefinder_test
+        ports:
+          - 127.0.0.1:3306:3306
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Build the public site and private server files
+        run: bash scripts/package-interserver.sh
+      - name: Check both imports and the PHP API against MariaDB
+        run: bash tests/interserver-ci.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: carefinder-interserver
+          path: carefinder-release/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
