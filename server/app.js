@@ -14,6 +14,14 @@ export function createApp(db) {
     if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !req.is('application/json')) return res.status(415).json({ error: 'Send JSON with Content-Type application/json.' })
     next()
   }, express.json({ limit: '16kb' }))
+  // Cutover build based on the last live release. Both URL prefixes share this router.
+  // Keep nearby search (POST), existing logins and sign-out available.
+  const paused = (_req, res) => res.status(503).json({
+    error: 'Registrations and hospital changes are paused here. Use https://carefinder.aiello.io/ for the current directory.'
+  })
+  api.post('/users/register', paused)
+  api.put('/hospitals/id/:id', paused)
+  api.delete('/hospitals/id/:id', paused)
   api.get('/health', async (_req, res) => { await db.command({ ping: 1 }); res.json({ status: 'ok' }) })
   api.get('/source', (_req, res) => res.json(source))
   api.use('/users', users(db))

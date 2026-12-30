@@ -31,6 +31,10 @@ async function logout() {
       <RouterLink v-else class="sign" to="/login">Sign in</RouterLink>
     </nav>
   </div></header>
-  <main id="content" ref="main" tabindex="-1"><p v-if="error" role="alert">{{ error }}</p><RouterView /></main>
+  <main id="content" ref="main" tabindex="-1">
+    <p role="status">This copy is available for searches. For new accounts and the current directory,
+      <a href="https://carefinder.aiello.io/#/nearby">visit Care Finder at its new address</a>.</p>
+    <p v-if="error" role="alert">{{ error }}</p><RouterView />
+  </main>
   <footer>Care Finder · <a href="https://aiello.io/">Aiello.io</a></footer>
 </template>
